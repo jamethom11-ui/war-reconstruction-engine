@@ -49,6 +49,7 @@ def run(cmd, cwd=None):
             stats = database_diagnostics(cmd[cmd.index('--database_path') + 1])
             print(f"COLMAP_MAPPER_DIAGNOSTICS {json.dumps(stats)}", flush=True)
             details = f"COLMAP mapper failed. Database counts: {json.dumps(stats)}. Exit code: {p.returncode}. Output: {p.stdout[-1800:]}"
+            print(f"COLMAP_MAPPER_FAILURE {details}", flush=True)
         else:
             details = f"Command failed ({p.returncode}): {' '.join(map(str,cmd))}\\n{p.stdout[-3000:]}"
         raise RuntimeError(details)
