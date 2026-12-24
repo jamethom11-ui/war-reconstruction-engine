@@ -50,8 +50,8 @@ async def align(project_name: str=Form('W.A.R project'), mode: str=Form('buildin
     job, folder, inp, saved = await receive(project_name,mode,notes,images)
     db=folder/'database.db'; sparse=folder/'sparse'; sparse.mkdir()
     try:
-        run(['colmap','feature_extractor','--database_path',str(db),'--image_path',str(inp),'--ImageReader.single_camera','1'])
-        run(['colmap','exhaustive_matcher','--database_path',str(db)])
+        run(['colmap','feature_extractor','--database_path',str(db),'--image_path',str(inp),'--ImageReader.single_camera','1','--SiftExtraction.use_gpu','0'])
+        run(['colmap','exhaustive_matcher','--database_path',str(db),'--SiftMatching.use_gpu','0'])
         run(['colmap','mapper','--database_path',str(db),'--image_path',str(inp),'--output_path',str(sparse)])
         models=[p for p in sparse.iterdir() if p.is_dir()]
         if not models: raise RuntimeError('COLMAP did not register a sparse camera model. Try more overlapping, sharper images.')
@@ -68,8 +68,8 @@ async def reconstruct(project_name: str=Form('W.A.R project'), mode: str=Form('b
     db=folder/'database.db'; sparse=folder/'sparse'; sparse.mkdir()
     dense=folder/'dense'; dense.mkdir()
     try:
-        run(['colmap','feature_extractor','--database_path',str(db),'--image_path',str(inp),'--ImageReader.single_camera','1'])
-        run(['colmap','exhaustive_matcher','--database_path',str(db)])
+        run(['colmap','feature_extractor','--database_path',str(db),'--image_path',str(inp),'--ImageReader.single_camera','1','--SiftExtraction.use_gpu','0'])
+        run(['colmap','exhaustive_matcher','--database_path',str(db),'--SiftMatching.use_gpu','0'])
         run(['colmap','mapper','--database_path',str(db),'--image_path',str(inp),'--output_path',str(sparse)])
         models=[p for p in sparse.iterdir() if p.is_dir()]
         if not models: raise RuntimeError('No sparse model. Camera alignment failed.')
