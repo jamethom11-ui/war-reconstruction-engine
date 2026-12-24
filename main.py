@@ -34,9 +34,12 @@ def database_diagnostics(db_path):
 def run(cmd, cwd=None):
     p = subprocess.run(cmd, cwd=cwd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
     if p.returncode:
-        details = f"Command failed ({p.returncode}): {' '.join(map(str,cmd))}\\n{p.stdout[-5000:]}"
         if len(cmd) > 1 and cmd[1] == 'mapper':
-            details += f"\\nCOLMAP database diagnostics: {database_diagnostics(cmd[cmd.index('--database_path') + 1])}"
+            stats = database_diagnostics(cmd[cmd.index('--database_path') + 1])
+            print(f"COLMAP_MAPPER_DIAGNOSTICS {json.dumps(stats)}", flush=True)
+            details = f"COLMAP mapper failed. Database counts: {json.dumps(stats)}. Exit code: {p.returncode}. Output: {p.stdout[-1800:]}"
+        else:
+            details = f"Command failed ({p.returncode}): {' '.join(map(str,cmd))}\\n{p.stdout[-3000:]}"
         raise RuntimeError(details)
     return p.stdout[-4000:]
 
