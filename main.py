@@ -31,6 +31,17 @@ def database_diagnostics(db_path):
     except Exception as exc:
         return {'database_error': str(exc)}
 
+def extract_features(db, image_dir, saved):
+    output = run(['colmap','feature_extractor','--database_path',str(db),'--image_path',str(image_dir),'--ImageReader.single_camera','1','--SiftExtraction.use_gpu','0'])
+    stats = database_diagnostics(db)
+    indexed = stats.get('images')
+    if indexed != len(saved):
+        manifest = [{'file': p.name, 'bytes': p.stat().st_size, 'extension': p.suffix.lower(), 'header_hex': p.read_bytes()[:16].hex()} for p in saved]
+        diagnostic = {'uploaded_files': len(saved), 'database': stats, 'files': manifest, 'feature_extractor_output': output[-2200:]}
+        print(f"COLMAP_FEATURE_EXTRACTION_DIAGNOSTICS {json.dumps(diagnostic)}", flush=True)
+        raise RuntimeError(f"COLMAP indexed {indexed} of {len(saved)} uploaded images. File diagnostics: {json.dumps(diagnostic)}")
+    return output
+
 def run(cmd, cwd=None):
     p = subprocess.run(cmd, cwd=cwd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
     if p.returncode:
@@ -71,7 +82,7 @@ async def align(project_name: str=Form('W.A.R project'), mode: str=Form('buildin
     job, folder, inp, saved = await receive(project_name,mode,notes,images)
     db=folder/'database.db'; sparse=folder/'sparse'; sparse.mkdir()
     try:
-        run(['colmap','feature_extractor','--database_path',str(db),'--image_path',str(inp),'--ImageReader.single_camera','1','--SiftExtraction.use_gpu','0'])
+        extract_features(db, inp, saved)
         run(['colmap','exhaustive_matcher','--database_path',str(db),'--SiftMatching.use_gpu','0'])
         run(['colmap','mapper','--database_path',str(db),'--image_path',str(inp),'--output_path',str(sparse)])
         models=[p for p in sparse.iterdir() if p.is_dir()]
@@ -89,7 +100,7 @@ async def reconstruct(project_name: str=Form('W.A.R project'), mode: str=Form('b
     db=folder/'database.db'; sparse=folder/'sparse'; sparse.mkdir()
     dense=folder/'dense'; dense.mkdir()
     try:
-        run(['colmap','feature_extractor','--database_path',str(db),'--image_path',str(inp),'--ImageReader.single_camera','1','--SiftExtraction.use_gpu','0'])
+        extract_features(db, inp, saved)
         run(['colmap','exhaustive_matcher','--database_path',str(db),'--SiftMatching.use_gpu','0'])
         run(['colmap','mapper','--database_path',str(db),'--image_path',str(inp),'--output_path',str(sparse)])
         models=[p for p in sparse.iterdir() if p.is_dir()]
