@@ -32,7 +32,7 @@ def database_diagnostics(db_path):
         return {'database_error': str(exc)}
 
 def extract_features(db, image_dir, saved):
-    output = run(['colmap','feature_extractor','--database_path',str(db),'--image_path',str(image_dir),'--ImageReader.single_camera','1','--SiftExtraction.use_gpu','0'])
+    output = run(['colmap','feature_extractor','--database_path',str(db),'--image_path',str(image_dir),'--ImageReader.single_camera','0','--SiftExtraction.use_gpu','0'])
     stats = database_diagnostics(db)
     indexed = stats.get('images')
     if indexed != len(saved):
