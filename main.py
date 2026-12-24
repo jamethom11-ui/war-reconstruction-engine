@@ -16,10 +16,28 @@ def auth(authorization):
     if API_KEY and authorization != f'Bearer {API_KEY}':
         raise HTTPException(401, 'Invalid or missing API key')
 
+def database_diagnostics(db_path):
+    try:
+        con = sqlite3.connect(f'file:{db_path}?mode=ro', uri=True)
+        cur = con.cursor()
+        stats = {}
+        for table in ('cameras', 'images', 'keypoints', 'matches', 'two_view_geometries'):
+            try:
+                stats[table] = cur.execute(f'SELECT COUNT(*) FROM {table}').fetchone()[0]
+            except sqlite3.Error as exc:
+                stats[table] = f'unavailable: {exc}'
+        con.close()
+        return stats
+    except Exception as exc:
+        return {'database_error': str(exc)}
+
 def run(cmd, cwd=None):
     p = subprocess.run(cmd, cwd=cwd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
     if p.returncode:
-        raise RuntimeError(f"Command failed ({p.returncode}): {' '.join(map(str,cmd))}\n{p.stdout[-5000:]}")
+        details = f"Command failed ({p.returncode}): {' '.join(map(str,cmd))}\n{p.stdout[-5000:]}"
+        if len(cmd) > 1 and cmd[1] == 'mapper':
+            details += f"\nCOLMAP database diagnostics: {database_diagnostics(cmd[cmd.index('--database_path') + 1])}"
+        raise RuntimeError(details)
     return p.stdout[-4000:]
 
 @app.get('/health')
