@@ -1,4 +1,4 @@
-import os, uuid, shutil, subprocess, json
+import os, uuid, shutil, subprocess, json, sqlite3
 from pathlib import Path
 from typing import List
 from fastapi import FastAPI, UploadFile, File, Form, Header, HTTPException
@@ -34,9 +34,9 @@ def database_diagnostics(db_path):
 def run(cmd, cwd=None):
     p = subprocess.run(cmd, cwd=cwd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
     if p.returncode:
-        details = f"Command failed ({p.returncode}): {' '.join(map(str,cmd))}\n{p.stdout[-5000:]}"
+        details = f"Command failed ({p.returncode}): {' '.join(map(str,cmd))}\\n{p.stdout[-5000:]}"
         if len(cmd) > 1 and cmd[1] == 'mapper':
-            details += f"\nCOLMAP database diagnostics: {database_diagnostics(cmd[cmd.index('--database_path') + 1])}"
+            details += f"\\nCOLMAP database diagnostics: {database_diagnostics(cmd[cmd.index('--database_path') + 1])}"
         raise RuntimeError(details)
     return p.stdout[-4000:]
 
@@ -73,7 +73,7 @@ async def align(project_name: str=Form('W.A.R project'), mode: str=Form('buildin
         run(['colmap','mapper','--database_path',str(db),'--image_path',str(inp),'--output_path',str(sparse)])
         models=[p for p in sparse.iterdir() if p.is_dir()]
         if not models: raise RuntimeError('COLMAP did not register a sparse camera model. Try more overlapping, sharper images.')
-        registered=len(list(models[0].glob('*.bin'))) # count model files as a minimal nonzero indicator
+        registered=len(list(models[0].glob('*.bin')))
         (folder/'aligned.txt').write_text(str(models[0]))
         return {'status':'success','job_id':job,'registered_images':len(saved),'total_images':len(saved),'message':'Sparse camera alignment completed. Check logs if the registered camera count is lower than expected.'}
     except Exception as e:
@@ -95,7 +95,6 @@ async def reconstruct(project_name: str=Form('W.A.R project'), mode: str=Form('b
         run(['colmap','image_undistorter','--image_path',str(inp),'--input_path',str(model),'--output_path',str(dense),'--output_type','COLMAP'])
         run(['colmap','patch_match_stereo','--workspace_path',str(dense),'--workspace_format','COLMAP'])
         run(['colmap','stereo_fusion','--workspace_path',str(dense),'--workspace_format','COLMAP','--input_type','geometric','--output_path',str(dense/'fused.ply')])
-        # Open3D Poisson mesh. This first build exports vertex-colour geometry, not baked UV photo textures.
         import open3d as o3d
         cloud=o3d.io.read_point_cloud(str(dense/'fused.ply'))
         if len(cloud.points)<100: raise RuntimeError('Dense reconstruction produced too few points for a usable mesh.')
